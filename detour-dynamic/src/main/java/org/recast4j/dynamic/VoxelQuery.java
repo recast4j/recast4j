@@ -53,46 +53,77 @@ public class VoxelQuery {
         return traverseTiles(start, end);
     }
 
-    private Optional<Float> traverseTiles(float[] start, float[] end) {
-        float relStartX = start[0] - origin[0];
-        float relStartZ = start[2] - origin[2];
-        int sx = (int) Math.floor(relStartX / tileWidth);
-        int sz = (int) Math.floor(relStartZ / tileDepth);
-        int ex = (int) Math.floor((end[0] - origin[0]) / tileWidth);
-        int ez = (int) Math.floor((end[2] - origin[2]) / tileDepth);
-        int dx = ex - sx;
-        int dz = ez - sz;
-        int stepX = dx < 0 ? -1 : 1;
-        int stepZ = dz < 0 ? -1 : 1;
-        float xRem = (tileWidth + (relStartX % tileWidth)) % tileWidth;
-        float zRem = (tileDepth + (relStartZ % tileDepth)) % tileDepth;
-        float tx = end[0] - start[0];
-        float tz = end[2] - start[2];
-        float xOffest = Math.abs(tx < 0 ? xRem : tileWidth - xRem);
-        float zOffest = Math.abs(tz < 0 ? zRem : tileDepth - zRem);
-        tx = Math.abs(tx);
-        tz = Math.abs(tz);
-        float tMaxX = xOffest / tx;
-        float tMaxZ = zOffest / tz;
-        float tDeltaX = tileWidth / tx;
-        float tDeltaZ = tileDepth / tz;
-        float t = 0;
-        while (true) {
-            Optional<Float> hit = traversHeightfield(sx, sz, start, end, t, Math.min(1, Math.min(tMaxX, tMaxZ)));
-            if (hit.isPresent()) {
-                return hit;
+    private class GridStepper {
+        int sx, sz, ex, ez;
+        int stepX, stepZ;
+        float tMaxX, tMaxZ;
+        float tDeltaX, tDeltaZ;
+        float tMax;
+        float t;
+
+        GridStepper(float[] start, float[] end, float tMin, float tMax, float[] origin, float voxelWidth, float voxelDepth) {
+            double tx = end[0] - start[0];
+            double tz = end[2] - start[2];
+
+            double originToEntryX = start[0] + tMin * tx - origin[0];
+            double originToEntryZ = start[2] + tMin * tz - origin[2];
+            double originToExitX = start[0] + tMax * tx - origin[0];
+            double originToExitZ = start[2] + tMax * tz - origin[2];
+
+            sx = (int) Math.floor(originToEntryX / voxelWidth);
+            sz = (int) Math.floor(originToEntryZ / voxelDepth);
+            ex = (int) Math.floor(originToExitX / voxelWidth);
+            ez = (int) Math.floor(originToExitZ / voxelDepth);
+            stepX = (int) Math.signum(ex - sx);
+            stepZ = (int) Math.signum(ez - sz);
+
+            double relativeX = originToEntryX % voxelWidth;
+            if (relativeX < 0) {
+                relativeX += voxelWidth;
             }
-            if ((dx > 0 ? sx >= ex : sx <= ex) && (dz > 0 ? sz >= ez : sz <= ez)) {
-                break;
+            double relativeZ = originToEntryZ % voxelDepth;
+            if (relativeZ < 0) {
+                relativeZ += voxelDepth;
             }
-            if (tMaxX < tMaxZ) {
+            double nextBoundaryX = tx < 0 ? relativeX : voxelWidth - relativeX;
+            double nextBoundaryZ = tz < 0 ? relativeZ : voxelDepth - relativeZ;
+            tx = Math.abs(tx);
+            tz = Math.abs(tz);
+            t = tMin;
+            this.tMax = tMax;
+            tMaxX = tx == 0 ? tMax : (float) Math.min(tMax, tMin + nextBoundaryX / tx);
+            tMaxZ = tz == 0 ? tMax : (float) Math.min(tMax, tMin + nextBoundaryZ / tz);
+            tDeltaX = tx == 0 ? Float.POSITIVE_INFINITY : (float) (voxelWidth / tx);
+            tDeltaZ = tz == 0 ? Float.POSITIVE_INFINITY : (float) (voxelDepth / tz);
+        }
+
+        boolean step() {
+            if (sx == ex && sz == ez) {
+                return false;
+            }
+            if (sz == ez || (sx != ex && tMaxX < tMaxZ)) {
                 t = tMaxX;
-                tMaxX += tDeltaX;
+                tMaxX = Math.min(tMax, tMaxX + tDeltaX);
                 sx += stepX;
             } else {
                 t = tMaxZ;
-                tMaxZ += tDeltaZ;
+                tMaxZ = Math.min(tMax, tMaxZ + tDeltaZ);
                 sz += stepZ;
+            }
+            return true;
+        }
+    }
+
+    private Optional<Float> traverseTiles(float[] start, float[] end) {
+        var stepper = new GridStepper(start, end, 0, 1, origin, tileWidth, tileDepth);
+        while (true) {
+            Optional<Float> hit = traversHeightfield(stepper.sx, stepper.sz, start, end, stepper.t,
+                    Math.min(stepper.tMaxX, stepper.tMaxZ));
+            if (hit.isPresent()) {
+                return hit;
+            }
+            if (!stepper.step()) {
+                break;
             }
         }
         return Optional.empty();
@@ -102,57 +133,25 @@ public class VoxelQuery {
         Optional<Heightfield> ohf = heightfieldProvider.apply(x, z);
         if (ohf.isPresent()) {
             Heightfield hf = ohf.get();
-            float tx = end[0] - start[0];
             float ty = end[1] - start[1];
-            float tz = end[2] - start[2];
-            float[] entry = { start[0] + tMin * tx, start[1] + tMin * ty, start[2] + tMin * tz };
-            float[] exit = { start[0] + tMax * tx, start[1] + tMax * ty, start[2] + tMax * tz };
-            float relStartX = entry[0] - hf.bmin[0];
-            float relStartZ = entry[2] - hf.bmin[2];
-            int sx = (int) Math.floor(relStartX / hf.cs);
-            int sz = (int) Math.floor(relStartZ / hf.cs);
-            int ex = (int) Math.floor((exit[0] - hf.bmin[0]) / hf.cs);
-            int ez = (int) Math.floor((exit[2] - hf.bmin[2]) / hf.cs);
-            int dx = ex - sx;
-            int dz = ez - sz;
-            int stepX = dx < 0 ? -1 : 1;
-            int stepZ = dz < 0 ? -1 : 1;
-            float xRem = (hf.cs + (relStartX % hf.cs)) % hf.cs;
-            float zRem = (hf.cs + (relStartZ % hf.cs)) % hf.cs;
-            float xOffest = Math.abs(tx < 0 ? xRem : hf.cs - xRem);
-            float zOffest = Math.abs(tz < 0 ? zRem : hf.cs - zRem);
-            tx = Math.abs(tx);
-            tz = Math.abs(tz);
-            float tMaxX = xOffest / tx;
-            float tMaxZ = zOffest / tz;
-            float tDeltaX = hf.cs / tx;
-            float tDeltaZ = hf.cs / tz;
-            float t = 0;
+
+            var stepper = new GridStepper(start, end, tMin, tMax, hf.bmin, hf.cs, hf.cs);
             while (true) {
-                if (sx >= 0 && sx < hf.width && sz >= 0 && sz < hf.height) {
-                    float y1 = start[1] + ty * (tMin + t) - hf.bmin[1];
-                    float y2 = start[1] + ty * (tMin + Math.min(tMaxX, tMaxZ)) - hf.bmin[1];
+                if (stepper.sx >= 0 && stepper.sx < hf.width && stepper.sz >= 0 && stepper.sz < hf.height) {
+                    float y1 = start[1] + ty * stepper.t - hf.bmin[1];
+                    float y2 = start[1] + ty * Math.min(stepper.tMaxX, stepper.tMaxZ) - hf.bmin[1];
                     float ymin = Math.min(y1, y2) / hf.ch;
                     float ymax = Math.max(y1, y2) / hf.ch;
-                    Span span = hf.spans[sx + sz * hf.width];
+                    Span span = hf.spans[stepper.sx + stepper.sz * hf.width];
                     while (span != null) {
                         if (span.smin <= ymin && span.smax >= ymax) {
-                            return Optional.of(Math.min(1, tMin + t));
+                            return Optional.of(stepper.t);
                         }
                         span = span.next;
                     }
                 }
-                if ((dx > 0 ? sx >= ex : sx <= ex) && (dz > 0 ? sz >= ez : sz <= ez)) {
+                if (!stepper.step()) {
                     break;
-                }
-                if (tMaxX < tMaxZ) {
-                    t = tMaxX;
-                    tMaxX += tDeltaX;
-                    sx += stepX;
-                } else {
-                    t = tMaxZ;
-                    tMaxZ += tDeltaZ;
-                    sz += stepZ;
                 }
             }
         }
