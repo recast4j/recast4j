@@ -78,14 +78,17 @@ public class VoxelQuery {
         float tDeltaZ = tileDepth / tz;
         float t = 0;
         while (true) {
-            Optional<Float> hit = traversHeightfield(sx, sz, start, end, t, Math.min(1, Math.min(tMaxX, tMaxZ)));
+            // clamp the entry to the ray as well as the exit: rounding near a tile edge can give a huge t
+            Optional<Float> hit = traversHeightfield(sx, sz, start, end, Math.min(1, t), Math.min(1, Math.min(tMaxX, tMaxZ)));
             if (hit.isPresent()) {
                 return hit;
             }
-            if ((dx > 0 ? sx >= ex : sx <= ex) && (dz > 0 ? sz >= ez : sz <= ez)) {
+            if (sx == ex && sz == ez) {
                 break;
             }
-            if (tMaxX < tMaxZ) {
+            // never step an axis that is already on its end tile: rounding could otherwise step it past the end
+            // (or the wrong way when dx or dz is 0), and the walk would never reach the end tile
+            if (sz == ez || (sx != ex && tMaxX < tMaxZ)) {
                 t = tMaxX;
                 tMaxX += tDeltaX;
                 sx += stepX;
@@ -142,10 +145,11 @@ public class VoxelQuery {
                         span = span.next;
                     }
                 }
-                if ((dx > 0 ? sx >= ex : sx <= ex) && (dz > 0 ? sz >= ez : sz <= ez)) {
+                if (sx == ex && sz == ez) {
                     break;
                 }
-                if (tMaxX < tMaxZ) {
+                // never step an axis that is already on its end cell (see traverseTiles)
+                if (sz == ez || (sx != ex && tMaxX < tMaxZ)) {
                     t = tMaxX;
                     tMaxX += tDeltaX;
                     sx += stepX;

@@ -19,6 +19,7 @@ freely, subject to the following restrictions:
 package org.recast4j.dynamic;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -26,6 +27,7 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -87,6 +89,46 @@ public class VoxelQueryTest {
         Optional<Float> hit = query.raycast(start, end);
         assertThat(hit).isPresent();
         assertThat(hit.get()).isEqualTo(0.5263836f, Offset.strictOffset(1e-7f));
+    }
+
+    @Test
+    public void shouldStopWhenRayEndsOnCellEdge() {
+        // In the last tile the cell walk starts and ends in the same x column (end x -97.0 is on a cell edge).
+        // Rounding made the walk step x anyway, in the default +1 direction, and the loop never ended.
+        float[] origin = { -512, 0, -512 };
+        VoxelQuery query = new VoxelQuery(origin, 32, 32, emptyTiles(origin));
+        Optional<Float> hit = assertTimeoutPreemptively(Duration.ofSeconds(5),
+                () -> query.raycast(new float[] { -74.3f, 1, -29.5f }, new float[] { -97.0f, 1, 33.0f }));
+        assertThat(hit).isEmpty();
+    }
+
+    @Test
+    public void shouldStopWhenStartAndEndRoundToSameTileRow() {
+        // Both z values minus the origin round to 288 (a tile edge), so start and end share a tile row while the
+        // ray heads in -z. The remainder is 0, the walk stepped z at t = 0 the wrong way, and never ended.
+        when(hfProvider.apply(anyInt(), anyInt())).thenReturn(Optional.empty());
+        VoxelQuery query = new VoxelQuery(new float[] { -512, 0, -512 }, 32, 32, hfProvider);
+        Optional<Float> hit = assertTimeoutPreemptively(Duration.ofSeconds(5),
+                () -> query.raycast(new float[] { -300, 1, -224.0f }, new float[] { -200, 1, -224.00002f }));
+        assertThat(hit).isEmpty();
+    }
+
+    @Test
+    public void shouldKeepTileWalkOnTheRayNearTileEdge() {
+        // Start z is one float step below the tile edge at 32, so (tileDepth + rel % tileDepth) % tileDepth rounds
+        // to 0 and the z step gets t of about 5.6 million. Without clamping the tile entry to 1, the last tile walk
+        // started millions of metres off the ray and took seconds.
+        float[] origin = { 0, 0, 0 };
+        VoxelQuery query = new VoxelQuery(origin, 32, 32, emptyTiles(origin));
+        Optional<Float> hit = assertTimeoutPreemptively(Duration.ofMillis(500),
+                () -> query.raycast(new float[] { 1.2f, 1, 31.999998f }, new float[] { -121.8f, 1, 32.000004f }));
+        assertThat(hit).isEmpty();
+    }
+
+    private static BiFunction<Integer, Integer, Optional<Heightfield>> emptyTiles(float[] origin) {
+        // 32 m tiles with 0.5 m cells; every tile has an empty 64x64 heightfield
+        return (x, z) -> Optional.of(new Heightfield(64, 64, new float[] { origin[0] + x * 32f, 0, origin[2] + z * 32f },
+                new float[] { origin[0] + x * 32f + 32, 10, origin[2] + z * 32f + 32 }, 0.5f, 0.1f, 0));
     }
 
     private DynamicNavMesh createDynaMesh() throws IOException, InterruptedException, ExecutionException {
