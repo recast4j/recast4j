@@ -112,6 +112,45 @@ public class VoxelQuery {
             }
             return true;
         }
+
+        /**
+         * Clamp the entry cell to the heightfield's interior bounds. The tile walk and the heightfield cell walk use
+         * different origins (the query origin vs. the heightfield's {@code bmin}), which can round differently for a
+         * point on a tile edge. When the entry cell lands in a border cell (or one cell outside the heightfield when
+         * there is no border) because of that rounding, move to the interior edge cell and advance {@code t} to the
+         * time the ray enters it. A ray parallel to the edge stays on it, so it is clamped without advancing {@code t};
+         * a ray moving away from the heightfield is left out of range and skipped.
+         */
+        void clampEntry(int width, int height, int border) {
+            clampX(width, border);
+            clampZ(height, border);
+        }
+
+        private void clampX(int width, int border) {
+            if ((sx < border && stepX >= 0 || (sx >= width - border && stepX <= 0))) {
+                sx = Math.max(border, Math.min(width - border - 1, sx));
+                if (stepX == 0) {
+                    // Ray parallel to the edge: stay on the edge cell without advancing t.
+                    ex = sx;
+                } else if (tMaxX < tMax) {
+                    t = Math.max(t, tMaxX);
+                    tMaxX = Math.min(tMax, tMaxX + tDeltaX);
+                }
+            }
+        }
+
+        private void clampZ(int height, int border) {
+            if ((sz < border && stepZ >= 0 || (sz >= height - border && stepZ <= 0))) {
+                sz = Math.max(border, Math.min(height - border - 1, sz));
+                if (stepZ == 0) {
+                    // Ray parallel to the edge: stay on the edge cell without advancing t.
+                    ez = sz;
+                } else if (tMaxZ < tMax) {
+                    t = Math.max(t, tMaxZ);
+                    tMaxZ = Math.min(tMax, tMaxZ + tDeltaZ);
+                }
+            }
+        }
     }
 
     private Optional<Float> traverseTiles(float[] start, float[] end) {
@@ -136,10 +175,18 @@ public class VoxelQuery {
             float ty = end[1] - start[1];
 
             var stepper = new GridStepper(start, end, tMin, tMax, hf.bmin, hf.cs, hf.cs);
+            int border = hf.borderSize;
+            stepper.clampEntry(hf.width, hf.height, border);
             while (true) {
-                if (stepper.sx >= 0 && stepper.sx < hf.width && stepper.sz >= 0 && stepper.sz < hf.height) {
+                float tNext = Math.min(stepper.tMaxX, stepper.tMaxZ);
+                // A zero-length range means the ray only touches the cell at a single point (e.g. a ray starting on a
+                // cell edge and moving away from the cell, or a border cell at a tile boundary where the tile crossing
+                // time rounded just below the true boundary). Testing it would turn the per-cell span containment into
+                // a point test, so skip it.
+                if (stepper.t < tNext && stepper.sx >= border && stepper.sx < hf.width - border && stepper.sz >= border
+                        && stepper.sz < hf.height - border) {
                     float y1 = start[1] + ty * stepper.t - hf.bmin[1];
-                    float y2 = start[1] + ty * Math.min(stepper.tMaxX, stepper.tMaxZ) - hf.bmin[1];
+                    float y2 = start[1] + ty * tNext - hf.bmin[1];
                     float ymin = Math.min(y1, y2) / hf.ch;
                     float ymax = Math.max(y1, y2) / hf.ch;
                     Span span = hf.spans[stepper.sx + stepper.sz * hf.width];
@@ -157,5 +204,4 @@ public class VoxelQuery {
         }
         return Optional.empty();
     }
-
 }
