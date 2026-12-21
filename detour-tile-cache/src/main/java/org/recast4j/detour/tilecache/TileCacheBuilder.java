@@ -1352,8 +1352,8 @@ public class TileCacheBuilder {
                 if (add) {
                     // The edge segment was added, remove it.
                     edges.set(i * 3, edges.get((nedges - 1) * 3));
-                    edges.set(i * 3 + 1, edges.get((nedges - 1) * 3) + 1);
-                    edges.set(i * 3 + 2, edges.get((nedges - 1) * 3) + 2);
+                    edges.set(i * 3 + 1, edges.get((nedges - 1) * 3 + 1));
+                    edges.set(i * 3 + 2, edges.get((nedges - 1) * 3 + 2));
                     --nedges;
                     match = true;
                     --i;
