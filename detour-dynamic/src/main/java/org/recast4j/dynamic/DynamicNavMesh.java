@@ -76,8 +76,10 @@ public class DynamicNavMesh {
         navMeshParams.orig[0] = voxelFile.bounds[0];
         navMeshParams.orig[1] = voxelFile.bounds[1];
         navMeshParams.orig[2] = voxelFile.bounds[2];
-        navMeshParams.tileWidth = voxelFile.useTiles ? voxelFile.cellSize * voxelFile.tileSizeX : voxelFile.bounds[3] - voxelFile.bounds[0];
-        navMeshParams.tileHeight = voxelFile.useTiles ? voxelFile.cellSize * voxelFile.tileSizeZ: voxelFile.bounds[5] - voxelFile.bounds[2];
+        navMeshParams.tileWidth = voxelFile.useTiles ? voxelFile.cellSize * voxelFile.tileSizeX
+                : voxelFile.bounds[3] - voxelFile.bounds[0];
+        navMeshParams.tileHeight = voxelFile.useTiles ? voxelFile.cellSize * voxelFile.tileSizeZ
+                : voxelFile.bounds[5] - voxelFile.bounds[2];
         navMeshParams.maxTiles = voxelFile.tiles.size();
         navMeshParams.maxPolys = 0x8000;
         voxelFile.tiles.forEach(t -> {
@@ -194,8 +196,8 @@ public class DynamicNavMesh {
     }
 
     private boolean intersectsXZ(DynamicTile tile, float[] bounds) {
-        return tile.voxelTile.boundsMin[0] <= bounds[3] && tile.voxelTile.boundsMax[0] >= bounds[0] &&
-                tile.voxelTile.boundsMin[2] <= bounds[5] && tile.voxelTile.boundsMax[2] >= bounds[2];
+        return tile.voxelTile.boundsMin[0] <= bounds[3] && tile.voxelTile.boundsMax[0] >= bounds[0]
+                && tile.voxelTile.boundsMin[2] <= bounds[5] && tile.voxelTile.boundsMax[2] >= bounds[2];
 
     }
 
@@ -245,5 +247,9 @@ public class DynamicNavMesh {
         });
         navMesh = mesh;
         dirty = false;
+    }
+
+    public VoxelQuery2 voxelQuery2() {
+        return new VoxelQuery2(navMeshParams.orig, navMeshParams.tileWidth, navMeshParams.tileHeight, this::lookupHeightfield);
     }
 }
