@@ -207,7 +207,6 @@ public class RecastUtilTest {
         Telemetry ctx = new Telemetry();
         float walkableSlopeAngle = 45;
         float verts[] = { 0, 0, 0, 1, 0, 0, 0, 0, -1 };
-        int nv = 3;
         int walkable_tri[] = { 0, 1, 2 };
         int unwalkable_tri[] = { 0, 2, 1 };
         int nt = 1;

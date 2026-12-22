@@ -1406,6 +1406,6 @@ public class NavMesh {
     }
 
     private List<MeshTile> getTileListByPos(int x, int z) {
-        return posLookup.computeIfAbsent(computeTileHash(x, z, m_tileLutMask), __ -> new ArrayList<>());
+        return posLookup.computeIfAbsent(computeTileHash(x, z, m_tileLutMask), _ -> new ArrayList<>());
     }
 }

@@ -70,7 +70,7 @@ class NavMeshGroundSampler extends AbstractGroundSampler {
         float maxHeight = pt[1] + heightRange;
         AtomicBoolean found = new AtomicBoolean();
         AtomicReference<Float> minHeight = new AtomicReference<>(pt[1]);
-        navMeshQuery.queryPolygons(pt, halfExtents, filter, (tile, poly, ref) -> {
+        navMeshQuery.queryPolygons(pt, halfExtents, filter, (_, _, ref) -> {
             Result<Float> h = navMeshQuery.getPolyHeight(ref, pt);
             if (h.succeeded()) {
                 float y = h.result;

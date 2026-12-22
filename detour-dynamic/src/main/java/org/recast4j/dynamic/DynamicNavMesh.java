@@ -169,7 +169,7 @@ public class DynamicNavMesh {
     private CompletableFuture<Boolean> rebuild(Collection<DynamicTile> tiles, ExecutorService executor) {
         CompletableFuture<Boolean> future = CompletableFuture.allOf(tiles.stream()
                 .map(tile -> CompletableFuture.runAsync(() -> rebuild(tile), executor)).toArray(CompletableFuture[]::new))
-                .thenApply(__ -> updateNavMesh());
+                .thenApply(_ -> updateNavMesh());
         return future;
     }
 

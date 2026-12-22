@@ -308,7 +308,7 @@ public class VoxelQueryFuzzTest {
             clearSolid();
             int tileX = (int) Math.floor((worldX - ORIGIN[0]) / TILE_SIZE);
             int tileZ = (int) Math.floor((worldZ - ORIGIN[2]) / TILE_SIZE);
-            Heightfield hf = tiles.computeIfAbsent(key(tileX, tileZ), k -> newHeightfield(tileX, tileZ));
+            Heightfield hf = tiles.computeIfAbsent(key(tileX, tileZ), _ -> newHeightfield(tileX, tileZ));
             int cx = (int) Math.floor((worldX - hf.bmin[0]) / CELL_SIZE);
             int cz = (int) Math.floor((worldZ - hf.bmin[2]) / CELL_SIZE);
             if (cx < 0 || cx >= hf.width || cz < 0 || cz >= hf.height) {

@@ -32,7 +32,7 @@ public class Telemetry {
     }
 
     public void stopTimer(String name) {
-        timerAccum.computeIfAbsent(name, __ -> new AtomicLong()).addAndGet(System.nanoTime() - timerStart.get().get(name).get());
+        timerAccum.computeIfAbsent(name, _ -> new AtomicLong()).addAndGet(System.nanoTime() - timerStart.get().get(name).get());
     }
 
     public void warn(String string) {
