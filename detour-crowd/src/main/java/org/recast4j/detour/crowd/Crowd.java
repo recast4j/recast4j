@@ -173,7 +173,7 @@ public class Crowd {
     int m_velocitySampleCount;
 
     public Crowd(CrowdConfig config, NavMesh nav) {
-        this(config, nav, i -> new DefaultQueryFilter());
+        this(config, nav, _ -> new DefaultQueryFilter());
     }
 
     public Crowd(CrowdConfig config, NavMesh nav, IntFunction<QueryFilter> queryFilterFactory) {

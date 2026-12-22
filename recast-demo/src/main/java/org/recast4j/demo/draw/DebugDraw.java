@@ -548,29 +548,20 @@ public class DebugDraw {
             float p_x;
             float p_y;
             float p_z;
-            float n_x;
-            float n_y;
-            float n_z;
             if (plane[0] >= 0) {
                 p_x = bounds[3];
-                n_x = bounds[0];
             } else {
                 p_x = bounds[0];
-                n_x = bounds[3];
             }
             if (plane[1] >= 0) {
                 p_y = bounds[4];
-                n_y = bounds[1];
             } else {
                 p_y = bounds[1];
-                n_y = bounds[4];
             }
             if (plane[2] >= 0) {
                 p_z = bounds[5];
-                n_z = bounds[2];
             } else {
                 p_z = bounds[2];
-                n_z = bounds[5];
             }
             if (plane[0] * p_x + plane[1] * p_y + plane[2] * p_z + plane[3] < 0) {
                 return false;

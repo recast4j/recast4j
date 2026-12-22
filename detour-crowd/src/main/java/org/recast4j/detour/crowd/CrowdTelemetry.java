@@ -63,7 +63,7 @@ public class CrowdTelemetry {
 
     void stop(String name) {
         long duration = System.nanoTime() - executionTimings.get(name);
-        List<Long> s = executionTimingSamples.computeIfAbsent(name, __ -> new ArrayList<>());
+        List<Long> s = executionTimingSamples.computeIfAbsent(name, _ -> new ArrayList<>());
         if (s.size() == TIMING_SAMPLES) {
             s.remove(0);
         }

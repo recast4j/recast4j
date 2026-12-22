@@ -1256,15 +1256,6 @@ public class TileCacheBuilder {
     private void removeVertex(TileCachePolyMesh mesh, int rem, int maxTris) {
         // Count number of polygons to remove.
         int maxVertsPerPoly = mesh.nvp;
-        int numRemovedVerts = 0;
-        for (int i = 0; i < mesh.npolys; ++i) {
-            int p = i * maxVertsPerPoly * 2;
-            int nv = countPolyVerts(mesh.polys, p, maxVertsPerPoly);
-            for (int j = 0; j < nv; ++j) {
-                if (mesh.polys[p + j] == rem)
-                    numRemovedVerts++;
-            }
-        }
 
         int nedges = 0;
         List<Integer> edges = new ArrayList<>();

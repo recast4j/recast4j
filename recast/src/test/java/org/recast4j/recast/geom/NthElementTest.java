@@ -56,8 +56,7 @@ public class NthElementTest {
     public void testNthElementWithDuplicatesAndComparator() {
         class Item {
             final int key;
-            final String id;
-            Item(int k, String id) { key = k; this.id = id; }
+            Item(int k, String id) { key = k; }
         }
 
         Item[] items = new Item[] {

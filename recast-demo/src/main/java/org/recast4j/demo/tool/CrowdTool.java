@@ -97,7 +97,7 @@ public class CrowdTool implements Tool {
 
             CrowdConfig config = new CrowdConfig(sample.getSettingsUI().getAgentRadius());
 
-            crowd = new Crowd(config, nav, __ -> new DefaultQueryFilter(SampleAreaModifications.SAMPLE_POLYFLAGS_ALL,
+            crowd = new Crowd(config, nav, _ -> new DefaultQueryFilter(SampleAreaModifications.SAMPLE_POLYFLAGS_ALL,
                     SampleAreaModifications.SAMPLE_POLYFLAGS_DISABLED, new float[] { 1f, 10f, 1f, 1f, 2f, 1.5f }));
 
             // Setup local avoidance params to different qualities.
@@ -195,7 +195,7 @@ public class CrowdTool implements Tool {
                 crowd.requestMoveTarget(ag, m_targetRef, m_targetPos);
 
             // Init trail
-            AgentTrail trail = m_trails.computeIfAbsent(ag.idx, __ -> new AgentTrail());
+            AgentTrail trail = m_trails.computeIfAbsent(ag.idx, _ -> new AgentTrail());
             for (int i = 0; i < AGENT_MAX_TRAIL; ++i) {
                 trail.trail[i * 3] = p[0];
                 trail.trail[i * 3 + 1] = p[1];
@@ -613,7 +613,6 @@ public class CrowdTool implements Tool {
 
     @Override
     public void layout(NkContext ctx) {
-        ToolMode previousToolMode = m_mode;
         nk_layout_row_dynamic(ctx, 20, 1);
         if (nk_option_label(ctx, "Create Agents", m_mode == ToolMode.CREATE)) {
             m_mode = ToolMode.CREATE;

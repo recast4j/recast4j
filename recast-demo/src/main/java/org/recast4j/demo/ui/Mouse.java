@@ -43,15 +43,15 @@ public class Mouse {
     private final List<MouseListener> listeners = new ArrayList<>();
 
     public Mouse(long window) {
-        glfwSetMouseButtonCallback(window, (win, button, action, mods) -> {
+        glfwSetMouseButtonCallback(window, (_, button, action, mods) -> {
             if (action == GLFW_PRESS) {
                 buttonPress(button, mods);
             } else if (action == GLFW_RELEASE) {
                 buttonRelease(button, mods);
             }
         });
-        glfwSetCursorPosCallback(window, (win, x, y) -> cursorPos(x, y));
-        glfwSetScrollCallback(window, (win, x, y) -> scroll(x, y));
+        glfwSetCursorPosCallback(window, (_, x, y) -> cursorPos(x, y));
+        glfwSetScrollCallback(window, (_, x, y) -> scroll(x, y));
     }
 
     public void cursorPos(double x, double y) {
