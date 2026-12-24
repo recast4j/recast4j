@@ -1,5 +1,5 @@
 /*
-recast4j copyright (c) 2021 Piotr Piastucki piotr@recast4j.org
+recast4j copyright (c) 2021-2026 Piotr Piastucki piotr@recast4j.org
 
 This software is provided 'as-is', without any express or implied
 warranty.  In no event will the authors be held liable for any damages
@@ -61,40 +61,69 @@ public class VoxelQuery {
         double tMax;
         double t;
 
-        GridStepper(float[] start, float[] end, double tMin, double tMax, float[] origin, float voxelWidth, float voxelDepth) {
+        GridStepper(float[] start, float[] end, double tMin, double tMax, float[] origin, float voxelWidth, float voxelDepth,
+                boolean tileWalk) {
             double tx = end[0] - start[0];
             double tz = end[2] - start[2];
 
             double originToEntryX = start[0] + tMin * tx - origin[0];
             double originToEntryZ = start[2] + tMin * tz - origin[2];
-            double originToExitX = start[0] + tMax * tx - origin[0];
-            double originToExitZ = start[2] + tMax * tz - origin[2];
 
-            sx = (int) Math.floor(originToEntryX / voxelWidth);
-            sz = (int) Math.floor(originToEntryZ / voxelDepth);
-            ex = (int) Math.floor(originToExitX / voxelWidth);
-            ez = (int) Math.floor(originToExitZ / voxelDepth);
+            sx = cellIndex(start[0] + tMin * tx, tx, origin[0], voxelWidth, false);
+            sz = cellIndex(start[2] + tMin * tz, tz, origin[2], voxelDepth, false);
+            ex = cellIndex(start[0] + tMax * tx, tx, origin[0], voxelWidth, tileWalk);
+            ez = cellIndex(start[2] + tMax * tz, tz, origin[2], voxelDepth, tileWalk);
             stepX = (int) Math.signum(ex - sx);
             stepZ = (int) Math.signum(ez - sz);
 
-            double relativeX = originToEntryX % voxelWidth;
-            if (relativeX < 0) {
-                relativeX += voxelWidth;
-            }
-            double relativeZ = originToEntryZ % voxelDepth;
-            if (relativeZ < 0) {
-                relativeZ += voxelDepth;
-            }
+            double relativeX = originToEntryX - sx * (double) voxelWidth;
+            double relativeZ = originToEntryZ - sz * (double) voxelDepth;
             double nextBoundaryX = tx < 0 ? relativeX : voxelWidth - relativeX;
             double nextBoundaryZ = tz < 0 ? relativeZ : voxelDepth - relativeZ;
             tx = Math.abs(tx);
             tz = Math.abs(tz);
             t = tMin;
             this.tMax = tMax;
-            tMaxX = tx == 0 ? tMax : (float) Math.min(tMax, tMin + nextBoundaryX / tx);
-            tMaxZ = tz == 0 ? tMax : (float) Math.min(tMax, tMin + nextBoundaryZ / tz);
-            tDeltaX = tx == 0 ? Float.POSITIVE_INFINITY : (float) (voxelWidth / tx);
-            tDeltaZ = tz == 0 ? Float.POSITIVE_INFINITY : (float) (voxelDepth / tz);
+            tMaxX = tx == 0 ? tMax : Math.min(tMax, tMin + nextBoundaryX / tx);
+            tMaxZ = tz == 0 ? tMax : Math.min(tMax, tMin + nextBoundaryZ / tz);
+            tDeltaX = tx == 0 ? Float.POSITIVE_INFINITY : voxelWidth / tx;
+            tDeltaZ = tz == 0 ? Float.POSITIVE_INFINITY : voxelDepth / tz;
+        }
+
+        /**
+         * Cell index of a point along one axis. When {@code snapEpsilon} is set, a point on a cell boundary (or within
+         * the float precision of the grid origin and the point) is assigned to the cell the ray is entering, so float
+         * rounding of the cell size or grid origin cannot flip it to the cell being left, and the tile walk also
+         * visits the tile on the other side of a boundary the ray ends within rounding distance of. For a ray parallel
+         * to the boundary the cell on the positive side is used.
+         */
+        private int cellIndex(double position, double direction, float gridOrigin, float cellSize, boolean snapEpsilon) {
+            double relative = (position - gridOrigin) / cellSize;
+            if (snapEpsilon) {
+                double nearest = Math.rint(relative);
+                double epsilon = (Math.ulp(gridOrigin) + Math.ulp((float) position)) / cellSize;
+                if (Math.abs(relative - nearest) <= epsilon) {
+                    relative = direction < 0 ? nearest - 1 : nearest;
+                }
+            }
+            return (int) Math.floor(relative);
+        }
+
+        /**
+         * Clamp the entry cell to the heightfield's interior bounds. The heightfield walk starts at the time the ray
+         * enters the interior, so the entry cell is already interior except for a ray running exactly along an
+         * interior boundary: its cell index can round into the border cell, so it is clamped back to the interior edge
+         * cell without advancing {@code t}.
+         */
+        void clampEntry(int width, int height, int border) {
+            if (stepX == 0) {
+                sx = Math.max(border, Math.min(width - border - 1, sx));
+                ex = sx;
+            }
+            if (stepZ == 0) {
+                sz = Math.max(border, Math.min(height - border - 1, sz));
+                ez = sz;
+            }
         }
 
         boolean step() {
@@ -113,51 +142,12 @@ public class VoxelQuery {
             return true;
         }
 
-        /**
-         * Clamp the entry cell to the heightfield's interior bounds. The tile walk and the heightfield cell walk use
-         * different origins (the query origin vs. the heightfield's {@code bmin}), which can round differently for a
-         * point on a tile edge. When the entry cell lands in a border cell (or one cell outside the heightfield when
-         * there is no border) because of that rounding, move to the interior edge cell and advance {@code t} to the
-         * time the ray enters it. A ray parallel to the edge stays on it, so it is clamped without advancing {@code t};
-         * a ray moving away from the heightfield is left out of range and skipped.
-         */
-        void clampEntry(int width, int height, int border) {
-            clampX(width, border);
-            clampZ(height, border);
-        }
-
-        private void clampX(int width, int border) {
-            if ((sx < border && stepX >= 0 || (sx >= width - border && stepX <= 0))) {
-                sx = Math.max(border, Math.min(width - border - 1, sx));
-                if (stepX == 0) {
-                    // Ray parallel to the edge: stay on the edge cell without advancing t.
-                    ex = sx;
-                } else if (tMaxX < tMax) {
-                    t = Math.max(t, tMaxX);
-                    tMaxX = Math.min(tMax, tMaxX + tDeltaX);
-                }
-            }
-        }
-
-        private void clampZ(int height, int border) {
-            if ((sz < border && stepZ >= 0 || (sz >= height - border && stepZ <= 0))) {
-                sz = Math.max(border, Math.min(height - border - 1, sz));
-                if (stepZ == 0) {
-                    // Ray parallel to the edge: stay on the edge cell without advancing t.
-                    ez = sz;
-                } else if (tMaxZ < tMax) {
-                    t = Math.max(t, tMaxZ);
-                    tMaxZ = Math.min(tMax, tMaxZ + tDeltaZ);
-                }
-            }
-        }
     }
 
     private Optional<Float> traverseTiles(float[] start, float[] end) {
-        var stepper = new GridStepper(start, end, 0, 1, origin, tileWidth, tileDepth);
+        var stepper = new GridStepper(start, end, 0, 1, origin, tileWidth, tileDepth, true);
         while (true) {
-            Optional<Float> hit = traversHeightfield(stepper.sx, stepper.sz, start, end, stepper.t,
-                    Math.min(stepper.tMaxX, stepper.tMaxZ));
+            Optional<Float> hit = traversHeightfield(stepper.sx, stepper.sz, start, end);
             if (hit.isPresent()) {
                 return hit;
             }
@@ -168,13 +158,21 @@ public class VoxelQuery {
         return Optional.empty();
     }
 
-    private Optional<Float> traversHeightfield(int x, int z, float[] start, float[] end, double tMin, double tMax) {
+    private Optional<Float> traversHeightfield(int x, int z, float[] start, float[] end) {
         Optional<Heightfield> ohf = heightfieldProvider.apply(x, z);
         if (ohf.isPresent()) {
             Heightfield hf = ohf.get();
             float ty = end[1] - start[1];
 
-            var stepper = new GridStepper(start, end, tMin, tMax, hf.bmin, hf.cs, hf.cs);
+            // The tile walk uses the query origin and tile size, while the heightfield cells are placed from the
+            // heightfield's own float bmin. When the tile size is not exact in float the two disagree by a few
+            // micrometres, so the heightfield's interior can extend past the nominal tile boundary. Test the
+            // heightfield over the interval where the ray is actually inside its interior.
+            double[] interval = heightfieldInterval(start, end, hf);
+            if (interval == null) {
+                return Optional.empty();
+            }
+            var stepper = new GridStepper(start, end, interval[0], interval[1], hf.bmin, hf.cs, hf.cs, false);
             int border = hf.borderSize;
             stepper.clampEntry(hf.width, hf.height, border);
             while (true) {
@@ -203,5 +201,50 @@ public class VoxelQuery {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Returns the ray parameter interval where the ray is inside the heightfield's interior (the cells that are not
+     * border cells), or {@code null} if the ray does not intersect the interior.
+     */
+    private double[] heightfieldInterval(float[] start, float[] end, Heightfield hf) {
+        int border = hf.borderSize;
+        double minX = hf.bmin[0] + border * (double) hf.cs;
+        double maxX = hf.bmin[0] + (hf.width - border) * (double) hf.cs;
+        double minZ = hf.bmin[2] + border * (double) hf.cs;
+        double maxZ = hf.bmin[2] + (hf.height - border) * (double) hf.cs;
+        double dx = end[0] - start[0];
+        double dz = end[2] - start[2];
+        double tMinX, tMaxX, tMinZ, tMaxZ;
+        if (dx == 0) {
+            if (start[0] < minX || start[0] > maxX) {
+                return null;
+            }
+            tMinX = Double.NEGATIVE_INFINITY;
+            tMaxX = Double.POSITIVE_INFINITY;
+        } else {
+            double t1 = (minX - start[0]) / dx;
+            double t2 = (maxX - start[0]) / dx;
+            tMinX = Math.min(t1, t2);
+            tMaxX = Math.max(t1, t2);
+        }
+        if (dz == 0) {
+            if (start[2] < minZ || start[2] > maxZ) {
+                return null;
+            }
+            tMinZ = Double.NEGATIVE_INFINITY;
+            tMaxZ = Double.POSITIVE_INFINITY;
+        } else {
+            double t1 = (minZ - start[2]) / dz;
+            double t2 = (maxZ - start[2]) / dz;
+            tMinZ = Math.min(t1, t2);
+            tMaxZ = Math.max(t1, t2);
+        }
+        double tMin = Math.max(0, Math.max(tMinX, tMinZ));
+        double tMax = Math.min(1, Math.min(tMaxX, tMaxZ));
+        if (tMin >= tMax) {
+            return null;
+        }
+        return new double[] { tMin, tMax };
     }
 }
