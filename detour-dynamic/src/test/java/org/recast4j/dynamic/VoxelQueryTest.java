@@ -248,6 +248,40 @@ public class VoxelQueryTest {
     }
 
     @Test
+    public void shouldHitCellWhenRayRunsAlongInteriorBoundary() {
+        // A ray running exactly along a heightfield interior boundary (parallel to it) can have its cell index round
+        // into the border cell: with 0.8 m cells the interior max-x boundary of tile 10 is 51.2, and
+        // floor((51.2 - bmin) / cs) = 68 = width - border, the first border cell. clampEntry moves the entry cell
+        // back to the interior edge cell (67) without advancing t, so the solid edge cell is tested.
+        float[] origin = { -512, 0, -512 };
+        float cs = 0.8f;
+        int cells = 64;
+        int border = 4;
+        float tw = cells * cs;
+        int width = cells + 2 * border;
+        int tx = 10, tz = 0;
+        float[] bmin = { origin[0] + tx * tw - border * cs, 0, origin[2] + tz * tw - border * cs };
+        float[] bmax = { bmin[0] + width * cs, 40, bmin[2] + width * cs };
+        Heightfield hf = new Heightfield(width, width, bmin, bmax, cs, 0.2f, border);
+        // Only the max-x interior edge cell (index width - border - 1) is solid, for every z.
+        for (int z = 0; z < width; z++) {
+            Span span = new Span();
+            span.smin = 0;
+            span.smax = 200;
+            span.area = 63;
+            hf.spans[(width - border - 1) + z * width] = span;
+        }
+        BiFunction<Integer, Integer, Optional<Heightfield>> world = (x, z) -> x == tx && z == tz ? Optional.of(hf)
+                : Optional.empty();
+        VoxelQuery query = new VoxelQuery(origin, tw, tw, world);
+        // The ray runs along the interior max-x boundary, moving in +z inside the interior.
+        float x = (float) (bmin[0] + (width - border) * (double) cs);
+        float z0 = (float) (bmin[2] + border * cs + 5 * cs);
+        float z1 = (float) (bmin[2] + border * cs + 10 * cs);
+        assertThat(query.raycast(new float[] { x, 1, z0 }, new float[] { x, 1, z1 })).isPresent();
+    }
+
+    @Test
     public void shouldNotHitBorderCellJustPastTileExit() {
         float[] origin = { 0, 0, 0 };
         int cells = 64;
