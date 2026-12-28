@@ -96,8 +96,8 @@ public class RecastTestMeshBuilder {
         params.offMeshConVerts[5] = 0.6f;
         params.offMeshConRad = new float[1];
         params.offMeshConRad[0] = 0.1f;
-        params.offMeshConDir = new int[1];
-        params.offMeshConDir[0] = 1;
+        params.offMeshConDir = new boolean[1];
+        params.offMeshConDir[0] = true;
         params.offMeshConAreas = new int[1];
         params.offMeshConAreas[0] = 2;
         params.offMeshConFlags = new int[1];

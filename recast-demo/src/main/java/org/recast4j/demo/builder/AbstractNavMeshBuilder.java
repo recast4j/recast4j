@@ -45,7 +45,7 @@ public abstract class AbstractNavMeshBuilder {
         params.offMeshConCount = m_geom.getOffMeshConnections().size();
         params.offMeshConVerts = new float[params.offMeshConCount * 6];
         params.offMeshConRad = new float[params.offMeshConCount];
-        params.offMeshConDir = new int[params.offMeshConCount];
+        params.offMeshConDir = new boolean[params.offMeshConCount];
         params.offMeshConAreas = new int[params.offMeshConCount];
         params.offMeshConFlags = new int[params.offMeshConCount];
         params.offMeshConUserID = new int[params.offMeshConCount];
@@ -55,7 +55,7 @@ public abstract class AbstractNavMeshBuilder {
                 params.offMeshConVerts[6 * i + j] = offMeshCon.verts[j];
             }
             params.offMeshConRad[i] = offMeshCon.radius;
-            params.offMeshConDir[i] = offMeshCon.bidir ? 1 : 0;
+            params.offMeshConDir[i] = offMeshCon.bidir;
             params.offMeshConAreas[i] = offMeshCon.area;
             params.offMeshConFlags[i] = offMeshCon.flags;
         }

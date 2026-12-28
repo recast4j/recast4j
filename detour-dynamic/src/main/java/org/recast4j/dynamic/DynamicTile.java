@@ -147,7 +147,7 @@ class DynamicTile {
         params.offMeshConCount = 0;
         params.offMeshConVerts = new float[0];
         params.offMeshConRad = new float[0];
-        params.offMeshConDir = new int[0];
+        params.offMeshConDir = new boolean[0];
         params.offMeshConAreas = new int[0];
         params.offMeshConFlags = new int[0];
         params.offMeshConUserID = new int[0];

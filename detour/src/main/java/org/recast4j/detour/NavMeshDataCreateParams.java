@@ -64,7 +64,7 @@ public class NavMeshDataCreateParams {
     ///
     /// 0 = Travel only from endpoint A to endpoint B.<br/>
     /// #DT_OFFMESH_CON_BIDIR = Bidirectional travel.
-    public int[] offMeshConDir;
+    public boolean[] offMeshConDir;
     /// The user defined ids of the off-mesh connection. [Size: #offMeshConCount]
     public int[] offMeshConUserID;
     /// The number of off-mesh connections. [Limit: >= 0]
