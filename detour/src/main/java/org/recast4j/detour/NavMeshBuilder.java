@@ -280,7 +280,8 @@ public class NavMeshBuilder {
         // whose start point is inside the tile.
         int[] offMeshConClass = null;
         int storedOffMeshConCount = 0;
-        int offMeshConLinkCount = 0;
+        int startOffMeshConLinkCount = 0;
+        int endOffMeshConLinkCount = 0;
 
         if (params.offMeshConCount > 0) {
             offMeshConClass = new int[params.offMeshConCount * 2];
@@ -330,9 +331,9 @@ public class NavMeshBuilder {
                 // Count how many links should be allocated for off-mesh
                 // connections.
                 if (offMeshConClass[i * 2 + 0] == 0xff)
-                    offMeshConLinkCount++;
-                if (offMeshConClass[i * 2 + 1] == 0xff)
-                    offMeshConLinkCount++;
+                    startOffMeshConLinkCount++;
+                if (offMeshConClass[i * 2 + 1] == 0xff && params.offMeshConDir[i])
+                    endOffMeshConLinkCount++;
 
                 if (offMeshConClass[i * 2 + 0] == 0xff)
                     storedOffMeshConCount++;
@@ -361,7 +362,7 @@ public class NavMeshBuilder {
             }
         }
 
-        int maxLinkCount = edgeCount + portalCount * 2 + offMeshConLinkCount * 2;
+        int maxLinkCount = edgeCount + portalCount * 2 + startOffMeshConLinkCount * 3 + endOffMeshConLinkCount;
 
         // Find unique detail vertices.
         int uniqueDetailVertCount = 0;
@@ -581,7 +582,7 @@ public class NavMeshBuilder {
                 int endPts = i * 2 * 3;
                 System.arraycopy(params.offMeshConVerts, endPts, con.pos, 0, 6);
                 con.rad = params.offMeshConRad[i];
-                con.flags = params.offMeshConDir[i] != 0 ? NavMesh.DT_OFFMESH_CON_BIDIR : 0;
+                con.flags = params.offMeshConDir[i] ? NavMesh.DT_OFFMESH_CON_BIDIR : 0;
                 con.side = offMeshConClass[i * 2 + 1];
                 if (params.offMeshConUserID != null)
                     con.userId = params.offMeshConUserID[i];
