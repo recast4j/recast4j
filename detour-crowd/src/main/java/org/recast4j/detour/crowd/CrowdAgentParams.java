@@ -53,6 +53,11 @@ public class CrowdAgentParams {
     /// The index of the query filter used by this agent.
     public int queryFilterType;
 
+    /// Layer and mask bitmasks for filtering agent interactions.
+    /// The agent is only affected by neighbour agents when (ag.mask & nei.layer) is non-zero.
+    public int layer = 0xFFFF;
+    public int mask = 0xFFFF;
+
     /// User defined data attached to the agent.
     public Object userData;
 }
