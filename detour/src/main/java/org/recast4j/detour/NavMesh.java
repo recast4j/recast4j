@@ -21,7 +21,6 @@ package org.recast4j.detour;
 import static org.recast4j.detour.DetourCommon.*;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -39,9 +38,6 @@ public class NavMesh {
     /// A flag that indicates that an entity links to an external entity.
     /// (E.g. A polygon edge is a portal that links to another polygon.)
     public static final int DT_EXT_LINK = 0x8000;
-
-    /// A value that indicates the entity does not link to anything.
-    public static final int DT_NULL_LINK = 0xffffffff;
 
     /// A flag that indicates that an off-mesh connection can be traversed in
     /// both directions. (Is bidirectional.)
@@ -161,21 +157,8 @@ public class NavMesh {
         return (int) (ref & polyMask);
     }
 
-    private int allocLink(MeshTile tile) {
-        if (tile.linksFreeList == DT_NULL_LINK) {
-            Link link = new Link();
-            link.next = DT_NULL_LINK;
-            tile.links.add(link);
-            return tile.links.size() - 1;
-        }
-        int link = tile.linksFreeList;
-        tile.linksFreeList = tile.links.get(link).next;
-        return link;
-    }
-
-    private void freeLink(MeshTile tile, int link) {
-        tile.links.get(link).next = tile.linksFreeList;
-        tile.linksFreeList = link;
+    private Link allocLink(MeshTile tile) {
+        return new Link();
     }
 
     /**
@@ -426,9 +409,7 @@ public class NavMesh {
 
         tile.data = data;
         tile.flags = flags;
-        tile.links.clear();
-        tile.polyLinks = new int[data.polys.length];
-        Arrays.fill(tile.polyLinks, NavMesh.DT_NULL_LINK);
+        tile.polyLinks = new Link[data.polys.length];
 
         // Insert tile into the position lut.
         getTileListByPos(header.x, header.y).add(tile);
@@ -520,10 +501,8 @@ public class NavMesh {
         }
         // Reset tile.
         tile.data = null;
-
+        tile.polyLinks = null;
         tile.flags = 0;
-        tile.links.clear();
-        tile.linksFreeList=NavMesh.DT_NULL_LINK;
 
         // Update salt, salt should never be zero.
         tile.salt = (tile.salt + 1) & ((1 << DT_SALT_BITS) - 1);
@@ -546,7 +525,7 @@ public class NavMesh {
 
         for (int i = 0; i < tile.data.header.polyCount; ++i) {
             Poly poly = tile.data.polys[i];
-            tile.polyLinks[poly.index] = DT_NULL_LINK;
+            tile.polyLinks[poly.index] = null;
 
             if (poly.getType() == Poly.DT_POLYTYPE_OFFMESH_CONNECTION) {
                 continue;
@@ -560,15 +539,14 @@ public class NavMesh {
                     continue;
                 }
 
-                int idx = allocLink(tile);
-                Link link = tile.links.get(idx);
+                Link link = allocLink(tile);
                 link.ref = base | (poly.neis[j] - 1);
                 link.edge = j;
                 link.side = 0xff;
                 link.bmin = link.bmax = 0;
                 // Add to linked list.
                 link.next = tile.polyLinks[poly.index];
-                tile.polyLinks[poly.index] = idx;
+                tile.polyLinks[poly.index] = link;
             }
         }
     }
@@ -582,23 +560,22 @@ public class NavMesh {
 
         for (int i = 0; i < tile.data.header.polyCount; ++i) {
             Poly poly = tile.data.polys[i];
-            int j = tile.polyLinks[poly.index];
-            int pj = DT_NULL_LINK;
-            while (j != DT_NULL_LINK) {
-                if (decodePolyIdTile(tile.links.get(j).ref) == targetNum) {
+            Link link = tile.polyLinks[poly.index];
+            Link pj = null;
+            while (link != null) {
+                if (decodePolyIdTile(link.ref) == targetNum) {
                     // Remove link.
-                    int nj = tile.links.get(j).next;
-                    if (pj == DT_NULL_LINK) {
+                    Link nj = link.next;
+                    if (pj == null) {
                         tile.polyLinks[poly.index] = nj;
                     } else {
-                        tile.links.get(pj).next = nj;
+                        pj.next = nj;
                     }
-                    freeLink(tile, j);
-                    j = nj;
+                    link = nj;
                 } else {
                     // Advance
-                    pj = j;
-                    j = tile.links.get(j).next;
+                    pj = link;
+                    link = link.next;
                 }
             }
         }
@@ -634,14 +611,12 @@ public class NavMesh {
                 List<Tupple3<Long,Float,Float>> connectedPolys = findConnectingPolys(tile.data.verts, va, vb, target,
                         oppositeTile(dir));
                 for (Tupple3<Long,Float,Float> connectedPoly : connectedPolys) {
-                    int idx = allocLink(tile);
-                    Link link = tile.links.get(idx);
+                    Link link = allocLink(tile);
                     link.ref = connectedPoly.first;
                     link.edge = j;
                     link.side = dir;
-
                     link.next = tile.polyLinks[poly.index];
-                    tile.polyLinks[poly.index] = idx;
+                    tile.polyLinks[poly.index] = link;
 
                     // Compress portal limits to a byte value.
                     if (dir == 0 || dir == 4) {
@@ -692,7 +667,7 @@ public class NavMesh {
             Poly targetPoly = target.data.polys[targetCon.poly];
             // Skip off-mesh connections which start location could not be
             // connected at all.
-            if (target.polyLinks[targetPoly.index] == DT_NULL_LINK) {
+            if (target.polyLinks[targetPoly.index] == null) {
                 continue;
             }
 
@@ -721,29 +696,27 @@ public class NavMesh {
             target.data.verts[targetPoly.verts[1] * 3 + 2] = nearestPt[2];
 
             // Link off-mesh connection to target poly.
-            int idx = allocLink(target);
-            Link link = target.links.get(idx);
+            Link link = allocLink(target);
             link.ref = ref;
             link.edge = 1;
             link.side = oppositeSide;
             link.bmin = link.bmax = 0;
             // Add to linked list.
             link.next = target.polyLinks[targetPoly.index];
-            target.polyLinks[targetPoly.index] = idx;
+            target.polyLinks[targetPoly.index] = link;
 
             // Link target poly to off-mesh connection.
             if ((targetCon.flags & DT_OFFMESH_CON_BIDIR) != 0) {
-                int tidx = allocLink(tile);
+                link = allocLink(tile);
                 int landPolyIdx = decodePolyIdPoly(ref);
                 Poly landPoly = tile.data.polys[landPolyIdx];
-                link = tile.links.get(tidx);
                 link.ref = getPolyRefBase(target) | (targetCon.poly);
                 link.edge = 0xff;
                 link.side = (side == -1 ? 0xff : side);
                 link.bmin = link.bmax = 0;
                 // Add to linked list.
                 link.next = tile.polyLinks[landPoly.index];
-                tile.polyLinks[landPoly.index] = tidx;
+                tile.polyLinks[landPoly.index] = link;
             }
         }
     }
@@ -906,28 +879,26 @@ public class NavMesh {
             tile.data.verts[poly.verts[0] * 3 + 2] = nearestPt[2];
 
             // Link off-mesh connection to target poly.
-            int idx = allocLink(tile);
-            Link link = tile.links.get(idx);
+            Link link = allocLink(tile);
             link.ref = ref;
             link.edge = 0;
             link.side = 0xff;
             link.bmin = link.bmax = 0;
             // Add to linked list.
             link.next = tile.polyLinks[poly.index];
-            tile.polyLinks[poly.index] = idx;
+            tile.polyLinks[poly.index] = link;
 
             // Start end-point is always connect back to off-mesh connection.
-            int tidx = allocLink(tile);
             int landPolyIdx = decodePolyIdPoly(ref);
             Poly landPoly = tile.data.polys[landPolyIdx];
-            link = tile.links.get(tidx);
+            link = allocLink(tile);
             link.ref = base | (con.poly);
             link.edge = 0xff;
             link.side = 0xff;
             link.bmin = link.bmax = 0;
             // Add to linked list.
             link.next = tile.polyLinks[landPoly.index];
-            tile.polyLinks[landPoly.index] = tidx;
+            tile.polyLinks[landPoly.index] = link;
         }
     }
 
@@ -1275,9 +1246,9 @@ public class NavMesh {
         int idx0 = 0, idx1 = 1;
 
         // Find link that points to first vertex.
-        for (int i = tile.polyLinks[poly.index]; i != DT_NULL_LINK; i = tile.links.get(i).next) {
-            if (tile.links.get(i).edge == 0) {
-                if (tile.links.get(i).ref != prevRef) {
+        for (Link link = tile.polyLinks[poly.index]; link != null; link = link.next) {
+            if (link.edge == 0) {
+                if (link.ref != prevRef) {
                     idx0 = 1;
                     idx1 = 0;
                 }

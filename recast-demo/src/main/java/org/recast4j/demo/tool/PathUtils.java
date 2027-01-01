@@ -24,7 +24,6 @@ import java.util.Optional;
 
 import org.recast4j.detour.Link;
 import org.recast4j.detour.MeshTile;
-import org.recast4j.detour.NavMesh;
 import org.recast4j.detour.NavMeshQuery;
 import org.recast4j.detour.Poly;
 import org.recast4j.detour.Result;
@@ -126,8 +125,7 @@ public class PathUtils {
         MeshTile tile = tileAndPoly.result.first;
         Poly poly = tileAndPoly.result.second;
 
-        for (int k = tile.polyLinks[poly.index]; k != NavMesh.DT_NULL_LINK; k = tile.links.get(k).next) {
-            Link link = tile.links.get(k);
+        for (Link link = tile.polyLinks[poly.index]; link != null; link = link.next) {
             if (link.ref != 0) {
                 neis.add(link.ref);
             }

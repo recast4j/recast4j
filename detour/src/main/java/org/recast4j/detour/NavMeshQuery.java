@@ -296,8 +296,7 @@ public class NavMeshQuery {
                 parentRef = m_nodePool.getNodeAtIdx(bestNode.pidx).id;
             }
 
-            for (int i = bestTile.polyLinks[bestPoly.index]; i != NavMesh.DT_NULL_LINK; i = bestTile.links.get(i).next) {
-                Link link = bestTile.links.get(i);
+            for (Link link = bestTile.polyLinks[bestPoly.index]; link != null; link = link.next) {
                 long neighbourRef = link.ref;
                 // Skip invalid neighbours and do not follow back to parent.
                 if (neighbourRef == 0 || neighbourRef == parentRef) {
@@ -764,8 +763,8 @@ public class NavMeshQuery {
                 }
             }
 
-            for (int i = bestTile.polyLinks[bestPoly.index]; i != NavMesh.DT_NULL_LINK; i = bestTile.links.get(i).next) {
-                long neighbourRef = bestTile.links.get(i).ref;
+            for (Link link = bestTile.polyLinks[bestPoly.index]; link != null; link = link.next) {
+                long neighbourRef = link.ref;
 
                 // Skip invalid ids and do not expand back to where we came from.
                 if (neighbourRef == 0 || neighbourRef == parentRef) {
@@ -1051,8 +1050,8 @@ public class NavMeshQuery {
                 }
             }
 
-            for (int i = bestTile.polyLinks[bestPoly.index]; i != NavMesh.DT_NULL_LINK; i = bestTile.links.get(i).next) {
-                long neighbourRef = bestTile.links.get(i).ref;
+            for (Link link = bestTile.polyLinks[bestPoly.index]; link != null; link = link.next) {
+                long neighbourRef = link.ref;
 
                 // Skip invalid ids and do not expand back to where we came
                 // from.
@@ -1629,8 +1628,7 @@ public class NavMeshQuery {
 
                 if ((curPoly.neis[j] & NavMesh.DT_EXT_LINK) != 0) {
                     // Tile border.
-                    for (int k = curTile.polyLinks[curPoly.index]; k != NavMesh.DT_NULL_LINK; k = curTile.links.get(k).next) {
-                        Link link = curTile.links.get(k);
+                    for (Link link = curTile.polyLinks[curPoly.index]; link != null; link = link.next) {
                         if (link.edge == j) {
                             if (link.ref != 0) {
                                 tileAndPoly = m_nav.getTileAndPolyByRefUnsafe(link.ref);
@@ -1759,9 +1757,9 @@ public class NavMeshQuery {
         float[] right = new float[3];
         // Find the link that points to the 'to' polygon.
         Link link = null;
-        for (int i = fromTile.polyLinks[fromPoly.index]; i != NavMesh.DT_NULL_LINK; i = fromTile.links.get(i).next) {
-            if (fromTile.links.get(i).ref == to) {
-                link = fromTile.links.get(i);
+        for (Link fromLink = fromTile.polyLinks[fromPoly.index]; fromLink != null; fromLink = fromLink.next) {
+            if (fromLink.ref == to) {
+                link = fromLink;
                 break;
             }
         }
@@ -1772,9 +1770,9 @@ public class NavMeshQuery {
         // Handle off-mesh connections.
         if (fromPoly.getType() == Poly.DT_POLYTYPE_OFFMESH_CONNECTION) {
             // Find link that points to first vertex.
-            for (int i = fromTile.polyLinks[fromPoly.index]; i != NavMesh.DT_NULL_LINK; i = fromTile.links.get(i).next) {
-                if (fromTile.links.get(i).ref == to) {
-                    int v = fromTile.links.get(i).edge;
+            for (Link fromLink = fromTile.polyLinks[fromPoly.index]; fromLink != null; fromLink = fromLink.next) {
+                if (fromLink.ref == to) {
+                    int v = fromLink.edge;
                     System.arraycopy(fromTile.data.verts, fromPoly.verts[v] * 3, left, 0, 3);
                     System.arraycopy(fromTile.data.verts, fromPoly.verts[v] * 3, right, 0, 3);
                     return Result.success(new PortalResult(left, right, fromType, toType));
@@ -1784,9 +1782,9 @@ public class NavMeshQuery {
         }
 
         if (toPoly.getType() == Poly.DT_POLYTYPE_OFFMESH_CONNECTION) {
-            for (int i = toTile.polyLinks[toPoly.index]; i != NavMesh.DT_NULL_LINK; i = toTile.links.get(i).next) {
-                if (toTile.links.get(i).ref == from) {
-                    int v = toTile.links.get(i).edge;
+            for (Link toLink = toTile.polyLinks[toPoly.index]; toLink != null; toLink = toLink.next) {
+                if (toLink.ref == from) {
+                    int v = toLink.edge;
                     System.arraycopy(toTile.data.verts, toPoly.verts[v] * 3, left, 0, 3);
                     System.arraycopy(toTile.data.verts, toPoly.verts[v] * 3, right, 0, 3);
                     return Result.success(new PortalResult(left, right, fromType, toType));
@@ -1977,8 +1975,7 @@ public class NavMeshQuery {
             // Follow neighbours.
             long nextRef = 0;
 
-            for (int i = tile.polyLinks[poly.index]; i != NavMesh.DT_NULL_LINK; i = tile.links.get(i).next) {
-                Link link = tile.links.get(i);
+            for (Link link = tile.polyLinks[poly.index]; link != null; link = link.next) {
 
                 // Find link which contains this edge.
                 if (link.edge != iresult.segMax) {
@@ -2207,8 +2204,7 @@ public class NavMeshQuery {
             resultParent.add(parentRef);
             resultCost.add(bestNode.total);
 
-            for (int i = bestTile.polyLinks[bestPoly.index]; i != NavMesh.DT_NULL_LINK; i = bestTile.links.get(i).next) {
-                Link link = bestTile.links.get(i);
+            for (Link link = bestTile.polyLinks[bestPoly.index]; link != null; link = link.next) {
                 long neighbourRef = link.ref;
                 // Skip invalid neighbours and do not follow back to parent.
                 if (neighbourRef == 0 || neighbourRef == parentRef) {
@@ -2375,8 +2371,7 @@ public class NavMeshQuery {
             resultParent.add(parentRef);
             resultCost.add(bestNode.total);
 
-            for (int i = bestTile.polyLinks[bestPoly.index]; i != NavMesh.DT_NULL_LINK; i = bestTile.links.get(i).next) {
-                Link link = bestTile.links.get(i);
+            for (Link link = bestTile.polyLinks[bestPoly.index]; link != null; link = link.next) {
                 long neighbourRef = link.ref;
                 // Skip invalid neighbours and do not follow back to parent.
                 if (neighbourRef == 0 || neighbourRef == parentRef) {
@@ -2522,8 +2517,7 @@ public class NavMeshQuery {
             MeshTile curTile = tileAndPoly.first;
             Poly curPoly = tileAndPoly.second;
 
-            for (int i = curTile.polyLinks[curPoly.index]; i != NavMesh.DT_NULL_LINK; i = curTile.links.get(i).next) {
-                Link link = curTile.links.get(i);
+            for (Link link = curTile.polyLinks[curPoly.index]; link != null; link = link.next) {
                 long neighbourRef = link.ref;
                 // Skip invalid neighbours.
                 if (neighbourRef == 0) {
@@ -2586,8 +2580,8 @@ public class NavMeshQuery {
 
                     // Connected polys do not overlap.
                     boolean connected = false;
-                    for (int k = curTile.polyLinks[curPoly.index]; k != NavMesh.DT_NULL_LINK; k = curTile.links.get(k).next) {
-                        if (curTile.links.get(k).ref == pastRef) {
+                    for (Link curLink = curTile.polyLinks[curPoly.index]; curLink != null; curLink = curLink.next) {
+                        if (curLink.ref == pastRef) {
                             connected = true;
                             break;
                         }
@@ -2690,8 +2684,7 @@ public class NavMeshQuery {
             ints.clear();
             if ((poly.neis[j] & NavMesh.DT_EXT_LINK) != 0) {
                 // Tile border.
-                for (int k = tile.polyLinks[poly.index]; k != NavMesh.DT_NULL_LINK; k = tile.links.get(k).next) {
-                    Link link = tile.links.get(k);
+                for (Link link = tile.polyLinks[poly.index]; link != null; link = link.next) {
                     if (link.edge == j) {
                         if (link.ref != 0) {
                             Tupple2<MeshTile, Poly> tileAndPolyUnsafe = m_nav.getTileAndPolyByRefUnsafe(link.ref);
@@ -2834,8 +2827,7 @@ public class NavMeshQuery {
                 if ((bestPoly.neis[j] & NavMesh.DT_EXT_LINK) != 0) {
                     // Tile border.
                     boolean solid = true;
-                    for (int k = bestTile.polyLinks[bestPoly.index]; k != NavMesh.DT_NULL_LINK; k = bestTile.links.get(k).next) {
-                        Link link = bestTile.links.get(k);
+                    for (Link link = bestTile.polyLinks[bestPoly.index]; link != null; link = link.next) {
                         if (link.edge == j) {
                             if (link.ref != 0) {
                                 Tupple2<MeshTile, Poly> linkTileAndPoly = m_nav.getTileAndPolyByRefUnsafe(link.ref);
@@ -2884,8 +2876,7 @@ public class NavMeshQuery {
                 bestvi = new VectorPtr(bestTile.data.verts, vi);
             }
 
-            for (int i = bestTile.polyLinks[bestPoly.index]; i != NavMesh.DT_NULL_LINK; i = bestTile.links.get(i).next) {
-                Link link = bestTile.links.get(i);
+            for (Link link = bestTile.polyLinks[bestPoly.index]; link != null; link = link.next) {
                 long neighbourRef = link.ref;
                 // Skip invalid neighbours and do not follow back to parent.
                 if (neighbourRef == 0 || neighbourRef == parentRef) {
