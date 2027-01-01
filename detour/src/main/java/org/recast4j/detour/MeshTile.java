@@ -18,9 +18,6 @@ freely, subject to the following restrictions:
 */
 package org.recast4j.detour;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
  * Defines a navigation mesh tile.
  */
@@ -30,11 +27,8 @@ public class MeshTile {
     int salt;
     /** The tile data. */
     public MeshData data;
-    public int[] polyLinks;
-    /** The tile links. */
-    public final List<Link> links = new ArrayList<>();
-    /** Index to the next free link. */
-    int linksFreeList = NavMesh.DT_NULL_LINK; // FIXME: Remove
+    /** Head of the link list for each polygon, indexed by polygon index. */
+    public Link[] polyLinks;
     /** Tile flags. (See: #dtTileFlags) */
     int flags;
 

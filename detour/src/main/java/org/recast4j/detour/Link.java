@@ -27,8 +27,8 @@ package org.recast4j.detour;
 public class Link {
     /** Neighbour reference. (The neighbor that is linked to.) */
     public long ref;
-    /** Index of the next link. */
-    public int next;
+    /** Reference (or null) to the next link. */
+    public Link next;
     /** Index of the polygon edge that owns this link. */
     public int edge;
     /** If a boundary link, defines on which side the link is. */
