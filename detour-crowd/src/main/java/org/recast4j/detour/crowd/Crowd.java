@@ -804,7 +804,9 @@ public class Crowd {
             if (ag == skip) {
                 continue;
             }
-
+            if ((skip.params.mask & ag.params.layer) == 0) {
+                continue;
+            }
             // Check for overlap.
             float[] diff = vSub(pos, ag.npos);
             if (Math.abs(diff[1]) >= (height + ag.params.height) / 2.0f) {
